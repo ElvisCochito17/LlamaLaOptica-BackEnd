@@ -39,8 +39,14 @@ public class UsuarioService {
         return dto(repo.save(aplicar(u, r)));
     }
 
-    public UsuarioDto actualizar(Long id, UsuarioRequest r) {
+    public UsuarioDto actualizar(Long id, UsuarioRequest r, String emailQuienActualiza) {
         Usuario u = buscar(id);
+        // Un administrador no puede degradarse a sí mismo: así siempre queda al menos un administrador en el sistema
+        if (u.getEmail().equalsIgnoreCase(emailQuienActualiza)
+                && u.getRol() == Rol.ADMINISTRADOR
+                && !Rol.ADMINISTRADOR.name().equalsIgnoreCase(r.rol().trim())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No puedes quitarte tu propio rol de administrador");
+        }
         repo.findByEmailIgnoreCase(r.email()).ifPresent(otro -> {
             if (!otro.getId().equals(id)) throw new ResponseStatusException(HttpStatus.CONFLICT, "Ese correo ya pertenece a otro usuario");
         });

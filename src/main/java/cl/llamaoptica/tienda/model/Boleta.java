@@ -29,6 +29,15 @@ public class Boleta {
     @Column(nullable = false)
     private Integer total;
 
+    @Column(length = 30)
+    private String rut;
+
+    @Column(length = 300)
+    private String direccion;
+
+    @Column(length = 30)
+    private String metodoPago;
+
     @ManyToOne(optional = false, fetch = FetchType.LAZY)
     @JoinColumn(name = "usuario_id")
     private Usuario usuario;

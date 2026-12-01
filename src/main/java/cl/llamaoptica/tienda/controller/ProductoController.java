@@ -1,7 +1,7 @@
 package cl.llamaoptica.tienda.controller;
 
 import cl.llamaoptica.tienda.dto.Dtos.ProductoRequest;
-import cl.llamaoptica.tienda.model.Producto;
+import cl.llamaoptica.tienda.dto.Dtos.ProductoDto;
 import cl.llamaoptica.tienda.service.ProductoService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -24,20 +24,20 @@ public class ProductoController {
 
     @Operation(summary = "Listar productos (público). Filtro opcional ?categoriaId=")
     @GetMapping
-    public List<Producto> listar(@RequestParam(required = false) Long categoriaId) { return service.listar(categoriaId); }
+    public List<ProductoDto> listar(@RequestParam(required = false) Long categoriaId) { return service.listar(categoriaId); }
 
     @Operation(summary = "Detalle de un producto (público)")
     @GetMapping("/{id}")
-    public Producto obtener(@PathVariable Long id) { return service.obtener(id); }
+    public ProductoDto obtener(@PathVariable Long id) { return service.obtener(id); }
 
     @Operation(summary = "Crear producto (ADMINISTRADOR)")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Producto crear(@Valid @RequestBody ProductoRequest r) { return service.crear(r); }
+    public ProductoDto crear(@Valid @RequestBody ProductoRequest r) { return service.crear(r); }
 
     @Operation(summary = "Actualizar producto (ADMINISTRADOR)")
     @PutMapping("/{id}")
-    public Producto actualizar(@PathVariable Long id, @Valid @RequestBody ProductoRequest r) { return service.actualizar(id, r); }
+    public ProductoDto actualizar(@PathVariable Long id, @Valid @RequestBody ProductoRequest r) { return service.actualizar(id, r); }
 
     @Operation(summary = "Eliminar producto (ADMINISTRADOR)")
     @DeleteMapping("/{id}")

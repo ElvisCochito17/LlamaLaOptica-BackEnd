@@ -13,6 +13,8 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * Lógica de negocio principal: una compra (boleta).
@@ -46,24 +48,37 @@ public class BoletaService {
         b.setUsuario(usuario);
         b.setFecha(LocalDateTime.now());
         b.setEstado(Boleta.PAGADO);
+        b.setRut(req.rut());
+        b.setDireccion(req.direccion());
+        b.setMetodoPago(req.metodoPago());
+
+        // Si el mismo producto viene repetido se suman las cantidades, y se procesan ordenados por id:
+        // así las filas se bloquean siempre en el mismo orden y dos compras simultáneas no se traban entre sí.
+        Map<Long, Integer> cantidades = new TreeMap<>();
+        for (ItemRequest item : req.items()) {
+            cantidades.merge(item.productoId(), item.cantidad(), Integer::sum);
+        }
 
         int total = 0;
-        for (ItemRequest item : req.items()) {
-            Producto p = productos.findById(item.productoId())
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Producto " + item.productoId() + " no existe"));
-            if (p.getStock() < item.cantidad()) {
+        for (Map.Entry<Long, Integer> linea : cantidades.entrySet()) {
+            Long productoId = linea.getKey();
+            int cantidad = linea.getValue();
+            // Lectura con bloqueo de fila: evita vender dos veces la misma unidad si compran a la vez
+            Producto p = productos.findByIdForUpdate(productoId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Producto " + productoId + " no existe"));
+            if (p.getStock() < cantidad) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                        "Stock insuficiente para \"" + p.getTitulo() + "\": pediste " + item.cantidad() + " y quedan " + p.getStock());
+                        "Stock insuficiente para \"" + p.getTitulo() + "\": pediste " + cantidad + " y quedan " + p.getStock());
             }
-            p.setStock(p.getStock() - item.cantidad());
+            p.setStock(p.getStock() - cantidad);
             productos.save(p);
 
             DetalleBoleta d = new DetalleBoleta();
             d.setBoleta(b);
             d.setProducto(p);
-            d.setCantidad(item.cantidad());
+            d.setCantidad(cantidad);
             d.setPrecioUnitario(p.getPrecio());
-            d.setSubtotal(p.getPrecio() * item.cantidad());
+            d.setSubtotal(p.getPrecio() * cantidad);
             b.getDetalles().add(d);
             total += d.getSubtotal();
         }
@@ -97,16 +112,22 @@ public class BoletaService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Estado inválido. Usa: " + ESTADOS);
         }
         Boleta b = boletas.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Boleta no encontrada"));
+        // El flujo es Pagado -> Enviado -> Entregado: una orden no puede volver a un estado anterior
+        if (ESTADOS.indexOf(estado) < ESTADOS.indexOf(b.getEstado())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "No se puede retroceder una orden de \"" + b.getEstado() + "\" a \"" + estado + "\"");
+        }
         b.setEstado(estado);
         return dto(boletas.save(b));
     }
 
     private BoletaDto dto(Boleta b) {
         List<ItemDto> items = b.getDetalles().stream()
-                .map(d -> new ItemDto(d.getProducto().getId(), d.getProducto().getTitulo(), d.getCantidad(), d.getPrecioUnitario(), d.getSubtotal()))
+                .map(d -> new ItemDto(d.getProducto().getId(), d.getProducto().getTitulo(), d.getCantidad(),
+                        d.getPrecioUnitario(), d.getSubtotal(), d.getProducto().getImagen()))
                 .toList();
         Usuario u = b.getUsuario();
         return new BoletaDto(b.getId(), b.getFecha().format(FORMATO), b.getEstado(), b.getTotal(),
-                u.getId(), u.getNombre(), u.getEmail(), items);
+                u.getId(), u.getNombre(), u.getEmail(), b.getRut(), b.getDireccion(), b.getMetodoPago(), items);
     }
 }

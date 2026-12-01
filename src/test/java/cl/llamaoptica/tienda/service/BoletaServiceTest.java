@@ -47,24 +47,29 @@ class BoletaServiceTest {
         lentes.setPrecio(10000);
         lentes.setStock(3);
         when(usuarios.findByEmailIgnoreCase("cliente@test.cl")).thenReturn(Optional.of(cliente));
-        when(productos.findById(5L)).thenReturn(Optional.of(lentes));
+        when(productos.findByIdForUpdate(5L)).thenReturn(Optional.of(lentes));
     }
 
     @Test
     void comprarCalculaTotalYDescuentaStock() {
         when(boletas.save(any(Boleta.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        BoletaDto dto = service.crear("cliente@test.cl", new BoletaRequest(List.of(new ItemRequest(5L, 2))));
+        BoletaDto dto = service.crear("cliente@test.cl",
+                new BoletaRequest(List.of(new ItemRequest(5L, 2)), "12.345.678-9", "Calle 123", "webpay"));
 
         assertEquals(20000, dto.total());
         assertEquals("Pagado", dto.estado());
+        assertEquals("12.345.678-9", dto.rut());
+        assertEquals("Calle 123", dto.direccion());
+        assertEquals("webpay", dto.metodoPago());
         assertEquals(1, lentes.getStock());   // 3 - 2
     }
 
     @Test
     void comprarMasDelStockLanzaError() {
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> service.crear("cliente@test.cl", new BoletaRequest(List.of(new ItemRequest(5L, 4)))));
+                () -> service.crear("cliente@test.cl",
+                        new BoletaRequest(List.of(new ItemRequest(5L, 4)), "12.345.678-9", "Calle 123", "webpay")));
         assertEquals(400, ex.getStatusCode().value());
         assertEquals(3, lentes.getStock());   // no se tocó el stock
     }
@@ -72,5 +77,42 @@ class BoletaServiceTest {
     @Test
     void estadoInvalidoLanzaError() {
         assertThrows(ResponseStatusException.class, () -> service.cambiarEstado(1L, "Perdido"));
+    }
+
+    @Test
+    void itemsRepetidosSeSumanYValidanStockEnConjunto() {
+        // 2 + 2 = 4 unidades pedidas en total, pero solo hay 3
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> service.crear("cliente@test.cl",
+                        new BoletaRequest(List.of(new ItemRequest(5L, 2), new ItemRequest(5L, 2)),
+                                "12.345.678-9", "Calle 123", "webpay")));
+        assertEquals(400, ex.getStatusCode().value());
+        assertEquals(3, lentes.getStock());
+    }
+
+    @Test
+    void itemsRepetidosGeneranUnaSolaLinea() {
+        when(boletas.save(any(Boleta.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        BoletaDto dto = service.crear("cliente@test.cl",
+                new BoletaRequest(List.of(new ItemRequest(5L, 1), new ItemRequest(5L, 2)),
+                        "12.345.678-9", "Calle 123", "webpay"));
+
+        assertEquals(1, dto.items().size());
+        assertEquals(3, dto.items().get(0).cantidad());
+        assertEquals(30000, dto.total());
+        assertEquals(0, lentes.getStock());
+    }
+
+    @Test
+    void noSePuedeRetrocederElEstadoDeUnaOrden() {
+        Boleta entregada = new Boleta();
+        entregada.setEstado(Boleta.ENTREGADO);
+        when(boletas.findById(9L)).thenReturn(Optional.of(entregada));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> service.cambiarEstado(9L, "Pagado"));
+        assertEquals(400, ex.getStatusCode().value());
+        assertEquals(Boleta.ENTREGADO, entregada.getEstado());
     }
 }

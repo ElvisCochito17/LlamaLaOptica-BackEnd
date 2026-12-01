@@ -38,4 +38,10 @@ public class AuthController {
     public AuthResponse refresh(Authentication authentication) {
         return auth.renovar(authentication.getName());
     }
+
+    @Operation(summary = "Actualizar el perfil de la cuenta autenticada")
+    @PutMapping("/profile")
+    public AuthResponse actualizarPerfil(@Valid @RequestBody PerfilRequest req, Authentication authentication) {
+        return auth.actualizarPerfil(authentication.getName(), req);
+    }
 }

@@ -39,6 +39,10 @@ class JwtServiceTest {
     void tokenManipuladoSeRechaza() {
         JwtService jwt = new JwtService(SECRET, 60_000);
         String token = jwt.generar(usuario());
-        assertThrows(JwtException.class, () -> jwt.validar(token + "x"));
+        String[] parts = token.split("\\.");
+        String signature = parts[2];
+        String replacement = signature.charAt(0) == 'A' ? "B" : "A";
+        String tamperedToken = parts[0] + "." + parts[1] + "." + replacement + signature.substring(1);
+        assertThrows(JwtException.class, () -> jwt.validar(tamperedToken));
     }
 }

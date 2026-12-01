@@ -32,12 +32,13 @@ public class AuthService {
 
     /** El registro público siempre crea un CLIENTE (nadie puede auto-asignarse otro rol). */
     public AuthResponse registrar(RegisterRequest req) {
-        if (usuarios.existsByEmailIgnoreCase(req.email())) {
+        String email = req.email().trim().toLowerCase();
+        if (usuarios.existsByEmailIgnoreCase(email)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Este correo ya está registrado");
         }
         Usuario u = new Usuario();
-        u.setNombre(req.nombre());
-        u.setEmail(req.email().trim().toLowerCase());
+        u.setNombre(req.nombre().trim());
+        u.setEmail(email);
         u.setPassword(encoder.encode(req.password()));
         u.setEdad(req.edad());
         u.setRol(Rol.CLIENTE);
@@ -51,7 +52,21 @@ public class AuthService {
         return respuesta(u);
     }
 
+    public AuthResponse actualizarPerfil(String emailActual, PerfilRequest req) {
+        Usuario u = usuarios.findByEmailIgnoreCase(emailActual)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Usuario no existe"));
+        usuarios.findByEmailIgnoreCase(req.email()).ifPresent(otro -> {
+            if (!otro.getId().equals(u.getId())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Ese correo ya pertenece a otro usuario");
+            }
+        });
+        u.setNombre(req.nombre().trim());
+        u.setEmail(req.email().trim().toLowerCase());
+        u.setEdad(req.edad());
+        return respuesta(usuarios.save(u));
+    }
+
     private AuthResponse respuesta(Usuario u) {
-        return new AuthResponse(jwt.generar(u), u.getId(), u.getNombre(), u.getEmail(), u.getRol().name());
+        return new AuthResponse(jwt.generar(u), u.getId(), u.getNombre(), u.getEmail(), u.getRol().name(), u.getEdad());
     }
 }

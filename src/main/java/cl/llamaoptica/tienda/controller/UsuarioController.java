@@ -38,7 +38,7 @@ public class UsuarioController {
 
     @Operation(summary = "Actualizar usuario")
     @PutMapping("/{id}")
-    public UsuarioDto actualizar(@PathVariable Long id, @Valid @RequestBody UsuarioRequest r) { return service.actualizar(id, r); }
+    public UsuarioDto actualizar(@PathVariable Long id, @Valid @RequestBody UsuarioRequest r, Authentication auth) { return service.actualizar(id, r, auth.getName()); }
 
     @Operation(summary = "Eliminar usuario")
     @DeleteMapping("/{id}")
