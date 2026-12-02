@@ -57,4 +57,6 @@ curl -X POST localhost:8080/api/v1/auth/login -H "Content-Type: application/json
 
 # usar el token
 curl localhost:8080/api/v1/usuarios -H "Authorization: Bearer <TOKEN>"
+
+
 ```
